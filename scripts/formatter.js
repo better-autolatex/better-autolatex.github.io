@@ -1,6 +1,6 @@
 (function(){
 
-// ── Toast (reuses the .bal-toast element from content.js) ───────────────────
+// Reuses the .bal-toast element from content.js.
 let _toastTimer = null;
 function toast(msg, kind) {
   let t = document.getElementById('bal-toast');
@@ -16,7 +16,6 @@ function toast(msg, kind) {
   _toastTimer = setTimeout(() => t.classList.remove('show'), 4000);
 }
 
-// ── Apps Script backend ─────────────────────────────────────────────────────
 // Relayed through the background worker, which isn't subject to CORS.
 function callBackground(msg) {
   return new Promise((resolve, reject) => {
@@ -36,24 +35,18 @@ function applyOps(docId, ops) {
   return callBackground({ type: 'formatApply', docId, ops });
 }
 
-// ── Settings ──────────────────────────────────────────────────────────────────
 async function getSettings() {
   const docId = getDocId();
   const result = await callBackground({ type: 'getSettings', docId });
   return result.settings;
 }
 
-// ── Utilities ─────────────────────────────────────────────────────────────────
 function getDocId() {
   const m = location.pathname.match(/\/document\/d\/([^/]+)/);
   return m ? m[1] : null;
 }
 
-// ── Highlighting ────────────────────────────────────────────────────────────
-//
-// Order: reset paragraph to clrDefault, then commands, env names, math
-// content, math commands, braces (reset), comments. Spans use an
-// inclusive end offset to match DocumentApp.setForegroundColor.
+// Spans use an inclusive end offset to match DocumentApp.setForegroundColor.
 function buildHighlightSpans(text, clr) {
   const spans = [];
   const len = text.length;
@@ -104,12 +97,8 @@ function applyPattern(text, regex, cb) {
   }
 }
 
-// ── Environment indentation ───────────────────────────────────────────────────
-//
-// Depth is a running count of \begin/\end over the whole document, so
-// this pass always covers every paragraph. Only the body between
-// \begin and \end is indented; ops are emitted only where indent changes.
-const INDENT_STEP_PT = 36; // 0.5 in × 72 PT/in
+// Depth counts \begin/\end across the whole doc; ops are emitted only where indent changes.
+const INDENT_STEP_PT = 36; // 0.5 in
 const BEGIN_RE = /\\begin\s*\{[^}]*\}/g;
 const END_RE   = /\\end\s*\{[^}]*\}/g;
 
@@ -120,8 +109,7 @@ function countMatches(text, regex) {
   return n;
 }
 
-// Returns a Map<paraIndex, neededIndentPt> for paragraphs whose indent
-// needs to change — merged into the per-paragraph op below.
+// Map<paraIndex, indentPt> for paragraphs whose indent must change.
 function computeIndentChanges(allParas) {
   const changes = new Map();
   let depth = 0;
@@ -138,8 +126,6 @@ function computeIndentChanges(allParas) {
   });
   return changes;
 }
-
-// ── Fingerprint / diff ──────────────────────────────────────────────────────
 
 // `allParas` is needed because indent is computed over the whole document.
 function buildOpsForParas(parasToFormat, allParas, settings) {
@@ -178,7 +164,6 @@ function buildOpsForParas(parasToFormat, allParas, settings) {
   return ops;
 }
 
-// ── LCS-based paragraph diff ────────────────────────────────────────────────
 // Returns indices in newTexts of paragraphs not in the LCS (new or changed).
 function getChangedNewIndices(oldTexts, newTexts) {
   const n = oldTexts.length, m = newTexts.length;
@@ -205,7 +190,6 @@ function getChangedNewIndices(oldTexts, newTexts) {
   return changed;
 }
 
-// ── State ─────────────────────────────────────────────────────────────────────
 // Paragraph fingerprints from the last successful format. null = no baseline yet.
 let _paraSnapshot = null;
 
@@ -216,7 +200,6 @@ function withIndex(paragraphs) {
   return paragraphs.map((p, index) => ({ ...p, index }));
 }
 
-// ── Full format — manual Ctrl+Shift+F ────────────────────────────────────────
 async function formatNow() {
   if (window.autoLatexFormatBusy) return;
   window.autoLatexFormatBusy = true;
@@ -247,8 +230,7 @@ async function formatNow() {
   }
 }
 
-// ── Delta format — auto-format mode ──────────────────────────────────────────
-// Silent: no "Formatting…" / "Formatting applied" toasts (errors still show).
+// Silent except for errors.
 async function formatDelta() {
   if (window.autoLatexFormatBusy) return;
   window.autoLatexFormatBusy = true;
@@ -277,8 +259,7 @@ async function formatDelta() {
 
     const applyRes = await applyOps(docId, ops);
 
-    // A skipped op means the paragraph changed between read and apply; drop it
-    // from the baseline so it's re-read and retried next cycle.
+    // Skipped ops mean the paragraph changed mid-apply; drop them from the baseline to retry.
     if (applyRes.skipped && applyRes.skipped.length) {
       const skippedSet = new Set(applyRes.skipped);
       _paraSnapshot = newFingerprints.map((fp, i) => skippedSet.has(i) ? null : fp);

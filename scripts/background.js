@@ -1,5 +1,3 @@
-// Background service worker.
-
 import {
   TEXLIVE_ENDPOINT,
   SK,
@@ -16,11 +14,7 @@ import {
   getDocumentPreambleKey
 } from './shared.js';
 
-// ── Formatter backend (Apps Script web app) helpers ─────────────────────────
-//
-// Content-Type is text/plain so the request stays a CORS "simple request";
-// Apps Script's /exec has no doOptions() to answer a preflight. The body is
-// still JSON.
+// Content-Type is text/plain to keep it a CORS simple request; /exec can't answer a preflight.
 
 async function getAppsScriptUrl() {
   if (!APPS_SCRIPT_URL) {
@@ -77,8 +71,7 @@ async function callAppsScript(url, payload) {
   return data;
 }
 
-// MV3 service workers are killed after ~30 s idle, which would drop a long
-// texlive.net render mid-fetch. A no-op alarm every ~25 s keeps it alive.
+// MV3 workers die after ~30 s idle, killing long renders; a no-op alarm every ~25 s keeps it alive.
 chrome.alarms.create('keepAlive', { periodInMinutes: 0.4 });
 chrome.alarms.onAlarm.addListener(() => {});
 
@@ -146,8 +139,6 @@ async function fetchWithRetry(url, formData) {
   );
 }
 
-// ── Render pipeline ──────────────────────────────────────────────────────────
-
 async function renderPdf({ title, bodyText, images, docId }) {
   const [settings, preambleData, styFiles] = await Promise.all([
     getSettingsFromStorage(docId),
@@ -178,11 +169,7 @@ async function renderPdf({ title, bodyText, images, docId }) {
   };
 }
 
-// ── Keyboard commands ────────────────────────────────────────────────────────
-//
-// In-page keydown listeners can't see keys while Chrome's PDF viewer has
-// focus, so the shortcuts are also chrome.commands. Route them to the active
-// Docs tab, or to the last Docs tab that rendered (new-tab mode).
+// Chrome's PDF viewer swallows in-page keydowns, so shortcuts are also chrome.commands.
 
 let lastDocsTabId = null;
 
@@ -215,8 +202,6 @@ chrome.commands.onCommand.addListener(async (command) => {
   if (tabId == null) return;
   chrome.tabs.sendMessage(tabId, { type }, () => void chrome.runtime.lastError);
 });
-
-// ── Message router ───────────────────────────────────────────────────────────
 
 const POPUP_ROUTE_KEY = 'bal_openPopupView';
 const ACTION_POPUP_URL = chrome.runtime.getURL('html/popup.html');
@@ -274,8 +259,7 @@ async function openActionPopupView(view, sender) {
   const existingContexts = await getActionPopupContexts();
   if (existingContexts.length > 0) {
     if (sender.tab) {
-      // A click inside Docs dismisses the open popup; wait for that to finish
-      // before opening a new one, otherwise navigate the existing popup.
+      // A click in Docs closes the open popup; wait for that, else navigate the existing popup.
       const closed = await waitForActionPopupToClose();
       if (!closed) {
         await sendPopupNavigation(route);
@@ -416,8 +400,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
           break;
         }
 
-        // Formatter calls are relayed here because content scripts are
-        // subject to CORS and the service worker is not.
+        // Relayed here because content scripts are subject to CORS.
 
         case 'formatRead': {
           const url = await getAppsScriptUrl();
@@ -443,10 +426,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   return true;
 });
 
-// ── Utilities ────────────────────────────────────────────────────────────────
-
-// Pull the "! ..." error blocks (with their "l.N" source pointer) to the top
-// of a LaTeX log, followed by the tail of the log for context.
+// Move "! ..." error blocks (with l.N pointers) to the top, then the log tail.
 function formatLatexError(log) {
   if (!log) return 'LaTeX compilation failed (no log returned by texlive.net).';
 

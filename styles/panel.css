@@ -42,10 +42,7 @@
   box-shadow: -18px 0 38px rgba(0, 0, 0, 0.4);
   z-index: 2147483647;
   overflow: hidden;
-  /* Closed state: slid off to the right and faded out. `display` can't be
-     animated, so we use transform + opacity + visibility instead. The
-     visibility delay keeps the panel interactive-free until the slide-out
-     finishes. Bump the 0.55s values to lengthen/shorten the animation. */
+  /* display can't animate; the visibility delay keeps it non-interactive until the slide-out ends. */
   transform: translateX(100%);
   opacity: 0;
   visibility: hidden;

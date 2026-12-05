@@ -1,22 +1,18 @@
-// Content script for Google Docs tabs: extracts the doc text/images,
-// renders via the background worker, shows the split-view PDF panel,
-// and handles hotkeys and popup messages.
+// Content script for Google Docs tabs.
 
 (() => {
   if (window.__BETTER_AUTOLATEX_LOADED__) return;
   window.__BETTER_AUTOLATEX_LOADED__ = true;
 
-  // ── State ────────────────────────────────────────────────────────────────
-
   let busy = false;
-  let enabled = true;      // master on/off; synced from chrome.storage
+  let enabled = true;
   let renderMode = 'split'; // 'split' | 'tab'
   let docTitle = 'Untitled document';
-  let autoFormatEnabled = false;  // auto-format mode
+  let autoFormatEnabled = false;
   let fTapTimer    = null;        // double-tap Ctrl+Shift+F detection
   let _autoFormatDirty = false;   // a format run is needed as soon as the API is free
-  let _autoFormatTimer = null;    // setInterval handle for the poll loop
-  let _savedPanelWidth = 0;       // persisted panel width in px; 0 = use default (50%)
+  let _autoFormatTimer = null;
+  let _savedPanelWidth = 0;       // 0 = use default (50%)
   let _topBarMenuPinned = false;
   let _topBarMenuCloseTimer = null;
   let _pendingPopupView = null;
@@ -25,7 +21,6 @@
   // overlapping backend calls, so a short interval is safe.
   const AUTO_FORMAT_POLL_MS = 2000;
 
-  // Load initial enabled state, render mode, and auto-format state
   chrome.storage.local.get(['setting_enabled', 'setting_renderMode', 'setting_autoFormat', 'setting_splitPanelWidth'], (res) => {
     enabled           = res['setting_enabled'] !== false;
     renderMode        = res['setting_renderMode'] || 'split';
@@ -38,7 +33,6 @@
     updateTopBarMenuLabel();
   });
 
-  // React instantly when the popup toggles settings
   chrome.storage.onChanged.addListener((changes) => {
     if ('setting_enabled' in changes) {
       enabled = changes['setting_enabled'].newValue !== false;
@@ -88,11 +82,7 @@
 
   
 
-  // ── Split layout ────────────────────────────────────────────────────────────
-  //
-  // Docs lays out its toolbar from documentElement.clientWidth, which can
-  // only be overridden in the page's main world. We pass the target width
-  // through a data attribute on <html> and resize-bridge.js applies it.
+  // Docs sizes its toolbar from documentElement.clientWidth, which only resize-bridge.js (main world) can override.
 
   // Prevents our resize listener from looping while the bridge resizes.
   let _inTriggerResize = false;
@@ -152,19 +142,17 @@
   function centerEditorScroll() {
     const editor = document.querySelector('.kix-appview-editor');
     if (!editor) return;
-    // kix-rotatingtilemanager holds the canvas; its left offset tells us
-    // where the page sits. We want the viewport center = page center.
+    // The canvas offset tells us where the page sits; center the viewport on it.
     const tm = editor.querySelector('.kix-rotatingtilemanager');
     if (!tm) return;
     const pageLeft = tm.offsetLeft;  // left edge of canvas area in editor
     const pageW    = editor.scrollWidth;
     const viewW    = editor.clientWidth;
-    // Scroll so the center of the scrollable content is in view
     editor.scrollLeft = Math.max(0, Math.round(pageW / 2 - viewW / 2));
   }
 
 
-// Fallback Google Docs text extraction helper
+// Fallback text extraction.
 function extractVisibleDocText() {
   const selectors = [
     '.kix-wordhtmlgenerator-word-node',
@@ -381,8 +369,7 @@ bootstrap();
     control.dispatchEvent(new MouseEvent('mouseup', {
       bubbles: true, cancelable: true, view: window
     }));
-    // A few Docs builds bind the activation to click instead; only use that
-    // fallback if the native mouse-down path did not open the menu.
+    // Some Docs builds open the menu on click instead; fall back if mousedown didn't.
     setTimeout(() => {
       if (control.getAttribute('aria-expanded') !== 'true') control.click();
     }, 0);
@@ -420,8 +407,6 @@ bootstrap();
       renderModeButton.textContent = 'Render to (' + (renderMode === 'tab' ? 'New Tab' : 'Split Screen') + ')';
     }
   }
-
-  // ── Messaging ────────────────────────────────────────────────────────────
 
   function sendMessage(msg) {
     return new Promise((resolve, reject) => {
@@ -484,8 +469,6 @@ bootstrap();
     });
   }
 
-  // ── Document title ───────────────────────────────────────────────────────
-
   function captureDocTitle() {
     const t = document.querySelector('.docs-title-input') ||
               document.querySelector('input.docs-title-input-label-inner');
@@ -506,11 +489,9 @@ bootstrap();
     }, 1500);
   }
 
-  // ── Hotkeys ──────────────────────────────────────────────────────────────
-
   function bindGlobalHotkeys() {
     window.addEventListener('keydown', (e) => {
-      if (!enabled) return;   // extension is disabled
+      if (!enabled) return;
 
       if ((e.ctrlKey || e.metaKey) && e.shiftKey && (e.key === 'Z' || e.key === 'z')) {
         e.preventDefault();
@@ -526,18 +507,13 @@ bootstrap();
         return;
       }
 
-      // Ctrl+Shift+F is NOT intercepted here — Google Docs uses it natively
-      // (compact controls / hide menus). We only intercept it from the inner
-      // editing iframe where Docs doesn't listen.
+      // Ctrl+Shift+F is native in Docs, so only the inner editing iframe intercepts it.
     }, true);
 
     setInterval(attachIframeKeyHandlers, 1500);
   }
 
-  // ── Auto-format mode ─────────────────────────────────────────────────────
-
-  // Trigger a delta-format immediately on each content-modifying keystroke.
-  // If a format is already running, set the dirty flag so it re-runs after.
+  // Format on each content keystroke; if busy, mark dirty so it re-runs after.
   function scheduleAutoFormat() {
     if (!autoFormatEnabled) return;
     _autoFormatDirty = true;
@@ -557,8 +533,7 @@ bootstrap();
     });
   }
 
-  // Handle Ctrl+Shift+F with double-tap detection.
-  // Single tap formats once; a second tap within 400 ms toggles auto-format.
+  // One tap formats; a second tap within 400 ms toggles auto-format.
   function handleFormatKey() {
     if (fTapTimer !== null) {
       clearTimeout(fTapTimer);
@@ -611,8 +586,6 @@ bootstrap();
     }
   }
 
-  // ── Render workflow ──────────────────────────────────────────────────────
-
   async function doRender(download) {
     if (busy) {
       toast('Render already in progress…', 'info');
@@ -628,14 +601,13 @@ bootstrap();
       try {
         extracted = await extractDocumentText();
       } catch (_) {
-        extracted = { text: '', images: [] };  // treat extraction failure as blank
+        extracted = { text: '', images: [] };
       }
       captureDocTitle();
 
       const hasText   = (extracted.text || '').trim().length > 0;
       const hasImages = (extracted.images || []).length > 0;
       if (!hasText && !hasImages) {
-        // Blank docs only get the toast
         toast('Cannot render: the document is blank. Add some content first.', 'err');
         return { ok: false, blank: true, error: 'Document is blank.' };
       }
@@ -746,8 +718,6 @@ bootstrap();
     setTimeout(() => URL.revokeObjectURL(url), 15000);
   }
 
-  // ── Split view preview ───────────────────────────────────────────────────
-
   function ensureSplitViewShell() {
     if (splitState.panel) return;
 
@@ -776,8 +746,7 @@ bootstrap();
 
     closeBtn.addEventListener('click', closeSplitView);
 
-    // ── Resize handle — pointer capture keeps tracking even when the
-    //    cursor races outside the handle or over the iframe ──────────────
+    // Pointer capture keeps tracking when the cursor leaves the handle or crosses the iframe.
     let startX = 0;
     let startW = 0;
 
@@ -814,10 +783,7 @@ bootstrap();
       if (!handle.hasPointerCapture(e.pointerId)) return;
       handle.releasePointerCapture(e.pointerId);
       handle.style.background = '';
-      // applySplitWidth sets the override to the final doc width and fires
-      // the resize event so Google Docs reflows its toolbar.
       applySplitWidth();
-      // Persist the user's chosen width so the next render opens at the same size.
       const finalW = Math.round(panel.getBoundingClientRect().width);
       _savedPanelWidth = finalW;
       chrome.storage.local.set({ setting_splitPanelWidth: finalW });
@@ -944,8 +910,6 @@ bootstrap();
     applySplitWidth();
   }
 
-  // ── Text extraction ──────────────────────────────────────────────────────
-
   async function extractDocumentText() {
     const strategies = [extractViaClipboard, extractViaExport];
     let lastError = null;
@@ -955,8 +919,7 @@ bootstrap();
       try {
         const parsed = await strategy();
         if (parsed && ((parsed.text || '').trim().length > 0 || (parsed.images || []).length > 0)) {
-          // text/plain has already flattened tables and page breaks, so prefer
-          // the HTML export over it.
+          // Clipboard text/plain loses tables and page breaks; prefer the HTML export.
           if (strategy === extractViaClipboard && !parsed.richHtml) {
             plainClipboardFallback = parsed;
             continue;
@@ -1032,7 +995,6 @@ bootstrap();
 
     let result;
     try {
-      // Retry if the copy came back empty.
       result = await attemptCopy();
       for (let i = 0; i < 2 && !result.hasContent; i++) {
         result = await attemptCopy();
@@ -1177,9 +1139,7 @@ bootstrap();
     const out = [];
     let imgIdx = 0;
 
-    // Docs HTML exports put formatting in generated classes (e.g.
-    // .c4{font-weight:700}), so collect simple class rules to combine with
-    // inline styles.
+    // Docs HTML puts formatting in generated classes (e.g. .c4{font-weight:700}); merge them with inline styles.
     const classStyleText = new Map();
     const parsedDocument = root.ownerDocument;
     for (const styleNode of parsedDocument.querySelectorAll('style')) {
@@ -1325,8 +1285,7 @@ bootstrap();
           pieces.push(' ');
           return;
         }
-        // Nested Docs tables are uncommon and cannot be represented safely in
-        // a single tabular cell without extra packages; retain their text.
+        // Nested tables can't go in a tabular cell without extra packages; keep their text.
         if (childTag === 'table') {
           pieces.push((child.textContent || '').replace(/\s+/g, ' '));
           return;
@@ -1377,8 +1336,6 @@ bootstrap();
         return total ? 'p{' + Math.max(12, Math.round(total)) + 'pt}' : 'l';
       };
 
-      // Vertical rules plus a \hline per row give Docs users a faithful,
-      // readable default without needing an additional LaTeX package.
       out.push('\n\\begin{center}\n\\begin{tabular}{|' + Array.from({ length: columnCount }, (_, i) => columnSpec(i, 1)).join('|') + '|}\n\\hline\n');
       rows.forEach((cells, rowIndex) => {
         const values = [];
@@ -1397,8 +1354,7 @@ bootstrap();
           return Math.max(height, cellHeight ? cellHeight / span : 0);
         }, 0);
         if (rowHeight && values.length > 0) {
-          // A zero-width strut gives tabular the same minimum row height while
-          // allowing wrapped/tall content to expand the row naturally.
+          // A zero-width strut sets a minimum row height that taller content can still exceed.
           values[0] = '\\rule[-3pt]{0pt}{' + Math.max(6, Math.round(rowHeight)) + 'pt}' + values[0];
         }
         out.push(values.join(' & ') + ' \\\\ \\hline\n');
@@ -1491,8 +1447,6 @@ bootstrap();
       .replace(/\n{3,}/g, '\n\n')
       .replace(/\\\\\s*$/, '');
   }
-
-  // ── Toasts ───────────────────────────────────────────────────────────────
 
   let toastTimer = null;
   function ensureToast() {

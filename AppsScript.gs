@@ -1,12 +1,5 @@
-// Formatter backend for BETTER AutoLaTeX, deployed as a standalone web app:
-//   Execute as:      User accessing the web app
-//   Who has access:  Anyone
-// Each user authorizes it once for their own account; the extension calls
-// its /exec URL (APPS_SCRIPT_URL in scripts/shared.js).
-//
-// DocumentApp has no revision-based write control, so each apply op
-// carries the paragraph text seen at read time (expectedText) and is
-// skipped if the live paragraph no longer matches.
+// Web app backend; deploy with Execute as: User accessing the web app, Who has access: Anyone.
+// No revision control in DocumentApp, so each op carries expectedText and is skipped if it changed.
 
 // The extension only POSTs. GET is hit once by Google's consent redirect,
 // so show a friendly page instead of "Script function not found: doGet".
@@ -67,10 +60,7 @@ function jsonResponse(obj) {
     .setMimeType(ContentService.MimeType.JSON);
 }
 
-// ── read ─────────────────────────────────────────────────────────────────
-//
-// Returns every paragraph in order, addressed by index:
-//   text, fingerprint (text + per-run font), curIndentPt
+// Returns every paragraph: text, fingerprint (text + per-run font), curIndentPt.
 function handleRead(body) {
   var doc = DocumentApp.openById(body.docId);
   var body_ = doc.getBody();
@@ -135,14 +125,8 @@ function collectParagraphs(container) {
   return result;
 }
 
-// ── apply ────────────────────────────────────────────────────────────────
-//
-// body.ops: array of
-//   { paraIndex, expectedText, lineSpacing, fontFamily, fontSize,
-//     indentPt, spans: [{start, endInclusive, color}] }
-// paraIndex uses the same enumeration as handleRead. Offsets are 0-based
-// within the paragraph and inclusive. Ops whose text no longer matches
-// expectedText are reported in `skipped`.
+// ops: { paraIndex, expectedText, lineSpacing, fontFamily, fontSize, indentPt, spans: [{start, endInclusive, color}] }
+// Offsets are 0-based and inclusive; ops whose text no longer matches expectedText go in `skipped`.
 function handleApply(body) {
   var doc = DocumentApp.openById(body.docId);
   var body_ = doc.getBody();

@@ -603,8 +603,7 @@ body,
   transition: background 0.16s ease, border-color 0.16s ease;
 }
 
-/* Suppress transitions while the popup applies the saved auto-format state on
-   open, so the toggle doesn't visibly slide/fade from off→on on first paint. */
+/* Suppress transitions while the saved auto-format state is applied on open. */
 .auto-format-row.no-anim,
 .auto-format-row.no-anim .bal-switch-track,
 .auto-format-row.no-anim .bal-switch-thumb {
@@ -649,8 +648,6 @@ body,
   gap: 8px;
 }
 
-/* ── Hero face crossfade ─────────────────────────────────────────────────── */
-
 .hero-faces {
   display: grid;
   grid-template-areas: "face";
@@ -681,7 +678,6 @@ body,
   pointer-events: auto;
 }
 
-/* Status text collapses smoothly in page mode */
 .hero-status {
   overflow: hidden;
   max-height: 32px;
@@ -712,8 +708,6 @@ body,
   pointer-events: none;
 }
 
-/* ── Back button in page-face hero ───────────────────────────────────────── */
-
 .hero-back-btn {
   display: inline-flex;
   align-items: center;
@@ -739,8 +733,6 @@ body,
   border-color: var(--border-strong);
   transform: translateX(-2px);
 }
-
-/* ── Panel-embedded page content ─────────────────────────────────────────── */
 
 .page-content .section-label {
   font-size: 10px;

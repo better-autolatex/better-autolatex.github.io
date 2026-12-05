@@ -1,5 +1,4 @@
-// Settings page controller. Values can be saved for this Google Doc or set
-// as the defaults inherited by documents that do not have an override.
+// Values are saved per Doc or as defaults for docs without an override.
 
 import { SK, DEFAULTS } from './shared.js';
 

@@ -51,7 +51,6 @@ function setView(view, pageTitle) {
     viewTransitioning = true;
     backBtn && backBtn.classList.add('hidden');
 
-    // Fade panel out, then snap window back and show main actions
     pageView.style.transition = 'opacity 0.2s ease, transform 0.2s ease';
     pageView.style.opacity = '0';
     pageView.style.transform = 'translateY(10px)';
@@ -78,7 +77,6 @@ function setView(view, pageTitle) {
     popup.classList.add('page-mode');
     backBtn && backBtn.classList.remove('hidden');
 
-    // Start panel invisible, then fade in on next frame
     pageView.style.opacity = '0';
     pageView.style.transform = 'translateY(10px)';
     pageView.style.transition = '';
@@ -128,7 +126,7 @@ async function sendToActiveDoc(message) {
         reject(new Error('No response from Google Doc page.'));
         return;
       }
-      // Blank document is not a failure for the popup — pass through silently
+      // Blank document is not a failure for the popup.
       if (response.blank) {
         resolve(response);
         return;
@@ -158,8 +156,6 @@ function callRuntime(message) {
   });
 }
 
-// ── Enable / disable switch ────────────────────────────────────────────────
-
 const enabledToggle = $('enabledToggle');
 const enabledStatus = $('enabledStatus');
 
@@ -187,8 +183,6 @@ chrome.storage.onChanged.addListener((changes) => {
 });
 
 loadEnabledState();
-
-// ── Auto-format mode toggle ────────────────────────────────────────────────
 
 const autoFormatToggle = $('autoFormatToggle');
 const autoFormatRow    = $('autoFormatRow');
@@ -227,8 +221,6 @@ chrome.storage.onChanged.addListener((changes) => {
 });
 
 loadAutoFormatState();
-
-// ── Render mode toggle (Split View / New Tab) ──────────────────────────────
 
 const renderModeSplit = $('renderModeSplit');
 const renderModeTab   = $('renderModeTab');
@@ -277,8 +269,7 @@ async function doRender() {
       setStatus('Rendered ' + (r.fileName || 'PDF') + '.');
     }
   } catch (err) {
-    // Render/compile errors are displayed in the doc tab (split view or new tab)
-    // by the content script. Don't duplicate them here.
+    // Errors are shown in the doc tab by the content script.
     setStatus('');
   }
 }
@@ -299,9 +290,7 @@ async function doDownload() {
   }
 }
 
-// ── Format Document (single tap) / Auto-format toggle (double tap) ─────────
-// Same as content.js handleFormatKey: one tap formats, two within 400 ms
-// toggles auto-format.
+// One tap formats; two within 400 ms toggle auto-format (same as content.js).
 let fTapTimer = null;
 
 async function doFormatNow() {
@@ -359,7 +348,6 @@ function handleFormatKey() {
 $('renderBtn').addEventListener('click', doRender);
 $('downloadBtn').addEventListener('click', doDownload);
 
-// ── Keyboard shortcuts while the popup is focused ──────────────────────────
 // chrome.commands are swallowed while the popup has focus, so mirror them.
 document.addEventListener('keydown', (e) => {
   if (!(e.ctrlKey || e.metaKey) || !e.shiftKey) return;
@@ -386,8 +374,6 @@ async function loadPageContent(htmlFile) {
   const page = doc.querySelector('.page');
   return page ? page.innerHTML : doc.body.innerHTML;
 }
-
-// ── Navigation ─────────────────────────────────────────────────────────────
 
 async function showSettings() {
   setView('settings', 'Settings');
@@ -448,8 +434,6 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     return true;
   }
 });
-
-// ── Init status ────────────────────────────────────────────────────────────
 
 (async () => {
   try {

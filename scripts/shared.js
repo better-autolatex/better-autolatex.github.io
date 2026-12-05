@@ -1,4 +1,3 @@
-// Shared constants, settings keys, default preambles, and LaTeX helpers.
 // The LaTeX logic is kept identical to the original Apps Script add-on.
 
 export const TEXLIVE_ENDPOINT = 'https://texlive.net/cgi-bin/latexcgi';
@@ -19,8 +18,8 @@ export const SK = {
   CLR_COMMENT:      'setting_clrComment',
   PREAMBLE:         'setting_preamble',
   STY_FILES:        'setting_styFiles',
-  ENABLED:          'setting_enabled',   // master on/off switch
-  AUTO_FORMAT:      'setting_autoFormat' // auto-format mode
+  ENABLED:          'setting_enabled',
+  AUTO_FORMAT:      'setting_autoFormat'
 };
 
 export const DEFAULTS = {
@@ -200,8 +199,6 @@ export const LUA_DECODER = [
   '}'
 ].join('\n');
 
-// ── Helpers ─────────────────────────────────────────────────────────────────
-
 export function escapeLatexText(value) {
   const r = {
     '\\': '\\textbackslash{}', '{': '\\{', '}': '\\}',
@@ -297,8 +294,6 @@ export function buildLatexDocument(title, bodyText, settings, preamble) {
   resultLines.push('\\end{document}');
   return resultLines.join('\n');
 }
-
-// ── Settings access (shared by background worker and option pages) ──────────
 
 export function getDocumentSettingsKey(docId) {
   return 'setting_documentSettings_' + docId;
