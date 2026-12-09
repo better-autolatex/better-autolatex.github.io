@@ -1,8 +1,6 @@
-<!DOCTYPE html>
-<html lang="en">
+<html>
 <head>
-  <meta charset="utf-8">
-  <title>BETTER AutoLaTeX — Edit Preamble</title>
+  <title>BETTER AutoLaTeX &#x2014; Edit Preamble</title>
   <link rel="stylesheet" href="../styles/page.css">
 </head>
 <body>
@@ -10,7 +8,7 @@
 <div class="hero">
   <h1>Edit Preamble</h1>
   <p>
-    <span id="docTypeLabel">Loading…</span> &nbsp;·&nbsp;
+    <span id="docTypeLabel">Loading&#x2026;</span> &nbsp;&#xB7;&nbsp;
     <span id="customBadge" class="badge"></span>
   </p>
 </div>
@@ -19,14 +17,14 @@
 
   <div class="note">
     Edit everything that goes before <code>\begin{document}</code>.
-    <code>\newcommand{\documentName}{…}</code> and the Lua image decoder are
-    injected automatically — no need to include them yourself.
+    <code>\newcommand{\documentName}{&#x2026;}</code> and the Lua image decoder are
+    injected automatically &#x2014; no need to include them yourself.
   </div>
 
   <div class="card">
     <div class="field">
       <textarea id="preamble" class="preamble" spellcheck="false"
-                placeholder="Loading preamble…"></textarea>
+                placeholder="Loading preamble&#x2026;"></textarea>
     </div>
     <div class="btn-row">
       <button class="btn btn-secondary" id="saveBtn">Save</button>
@@ -44,7 +42,7 @@
       <span class="sty-empty">No .sty files uploaded.</span>
     </div>
     <label class="sty-upload-label">
-      ＋ Upload .sty file
+      &#xFF0B; Upload .sty file
       <input type="file" id="styUpload" accept=".sty">
     </label>
     <div id="styStatus" class="status"></div>
